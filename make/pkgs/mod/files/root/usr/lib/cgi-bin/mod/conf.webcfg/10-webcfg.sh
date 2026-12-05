@@ -24,19 +24,11 @@ sec_end
 sec_begin "$(lang de:"Authentifizierung" en:"Authentification")"
 
 cgi_print_checkbox "httpd_newlogin" "$MOD_HTTPD_NEWLOGIN" "$(lang de:"Neue Loginversion mit Session-ID" en:"New login with session id")"
+if [ "$MOD_HTTPD_NEWLOGIN" == yes ]; then
 echo "<p>"
-cgi_print_textline "httpd_sessiontimeout" "$MOD_HTTPD_SESSIONTIMEOUT" 5 "$(lang de:"Session-ID Timeout:" en:"Session id timeout:") " " $(lang de:"Sekunden" en:"seconds")"
+cgi_print_textline "httpd_timeout" "$MOD_HTTPD_TIMEOUT" 4 "$(lang de:"Abmeldung bei Inaktivit&auml;t:" en:"Logout on inactivity:") " " $(lang de:"Minuten (0 = kein Timeout)" en:"minutes (0 = no timeout)")"
 echo "</p>"
-
-cat << EOF
-<script >
-var conftext='$(lang de:"Noch in der Erprobung!\\nZur Sicherheit sollte ein anderer Zugang zur Box vorhanden sein (telnet/ssh).\\nStandard PW ist \"freetz\", beim PW-Setzen wird es auf \"<User><PW>\" gesetzt!\\n\\nDas PW kann in Konsole so gesetzt werden:\\necho -n \"<Passwort>\" | md5sum | sed \"s/ .*$//\" > /tmp/flash/mod/webmd5\\n" en:"Still under development!\\nPlease make sure, you have an alternate way to access your box (telnet/ssh).\\nDefault password is \"freetz\", changing password will set it to \"<User><PW>\"!\\n\\nYou can set the PW in console with this command:\\necho -n \"<password>\" | md5sum | sed \"s/ .*$//\" > /tmp/flash/mod/webmd5\\n")'
-var el=document.getElementById('httpd_newlogin_yes');
-var eltime=document.getElementById('httpd_sessiontimeout');
-$([ "$MOD_HTTPD_NEWLOGIN" = yes ] || echo "eltime.disabled = true;")
-el.onchange=function(){eltime.disabled = this.checked ? false : true; if (this.checked){ this.checked = confirm(conftext) ? true : false;}; };
-</script>
-EOF
+fi
 
 sec_end
 sec_begin "$(lang de:"Erweiterte Einstellungen" en:"Advanced settings")"
@@ -66,17 +58,17 @@ cgi_print_checkbox "mounted_temp" "$MOD_MOUNTED_TEMP" "$(lang de:"Tempor&auml;r"
 cat << EOF
 </p>
 EOF
-if [ -r "/usr/lib/cgi-bin/mod/box_info.cgi" -o -r "/usr/lib/cgi-bin/mod/flash_info.cgi" -o -r "/usr/lib/cgi-bin/mod/info.cgi" ]; then
+if [ -r "/usr/lib/cgi-bin/mod/avm_info.cgi" -o -r "/usr/lib/cgi-bin/mod/flash_info.cgi" -o -r "/usr/lib/cgi-bin/mod/info.cgi" ]; then
 	echo "<p> $(lang de:"Zus&auml;tzliche Status-Seiten" en:"Additional status pages"):"
 
-	if [ -r "/usr/lib/cgi-bin/mod/box_info.cgi" ]; then
-		cgi_print_checkbox "show_box_info" "$MOD_SHOW_BOX_INFO" "$(lang de:"Box-Info" en:"Box info")"
+	if [ -r "/usr/lib/cgi-bin/mod/avm_info.cgi" ]; then
+		cgi_print_checkbox "show_box_info" "$MOD_SHOW_BOX_INFO" "$(lang de:"AVM-Info" en:"AVM info")"
 	fi
 	if [ -r "/usr/lib/cgi-bin/mod/flash_info.cgi" ]; then
-		cgi_print_checkbox "show_flash_info" "$MOD_SHOW_FLASH_INFO" "$(lang de:"Flash-Info" en:"Flash info")"
+		cgi_print_checkbox "show_flash_info" "$MOD_SHOW_FLASH_INFO" "$(lang de:"Flashspeicher" en:"Flash storage")"
 	fi
 	if [ -r "/usr/lib/cgi-bin/mod/info.cgi" ]; then
-		cgi_print_checkbox "show_freetz_info" "$MOD_SHOW_FREETZ_INFO" "$(lang de:"Freetz-Info" en:"Freetz info")"
+		cgi_print_checkbox "show_freetz_info" "$MOD_SHOW_FREETZ_INFO" "$(lang de:"Mod-Info" en:"Mod info")"
 	fi
 
 	echo "</p>"

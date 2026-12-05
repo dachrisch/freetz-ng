@@ -1,5 +1,91 @@
 # Neuigkeiten
 
+### 2026-12-05
+Bei AVM scheint nicht nur die Qualitätskontrolle "zu kurz zu kommen", sondern Firmwareupdates selbst auch - diese 3 .image-Dateien sind unvollständig und abgeschnitten.<br>
+`tar tvf` meldet: `tar: Unerwartetes Dateiende im Archiv.` - `tar: Error is not recoverable: exiting now`<br>
+
+Siehe<br>
+
+   - [FRITZ.Powerline_1240_AX.275.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1240-ax/deutschland/fritz.os/FRITZ.Powerline_1240_AX.275.08.51.image) (md5:`b1b2febfde2325d9dd471091b32e0fe9`)
+   - [FRITZ.Powerline_1240_AX.275.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1240-ax/other/fritz.os/FRITZ.Powerline_1240_AX.275.08.51.image) (md5:`b1b2febfde2325d9dd471091b32e0fe9`)
+   - [FRITZ.Powerline_1260.249.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1260/deutschland/fritz.os/FRITZ.Powerline_1260.249.08.51.image) (md5:`0a0078fc893fab952aacf1caa08551ab`)
+   - [FRITZ.Powerline_1260.249.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1260/other/fritz.os/FRITZ.Powerline_1260.249.08.51.image) (md5:`0a0078fc893fab952aacf1caa08551ab`)
+   - [FRITZ.Powerline_1260E.157.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1260e/deutschland/fritz.os/FRITZ.Powerline_1260E.157.08.51.image) (md5:`4948b9ae847941e7cf6ede73992fdfaf`)
+   - [FRITZ.Powerline_1260E.157.08.51.image](https://download.avm.de/fritzpowerline/fritzpowerline-1260e/other/fritz.os/FRITZ.Powerline_1260E.157.08.51.image) (md5:`f17abe7b040e16d2cecdfa1bdc69b0dc`)
+
+### 2026-11-29
+Nochmal der Hinweis: Das Standardloginverfahren wurde zum webbasierten `new-login` geändert.<br>
+Die Passwortverschlüsselung vom alten und neuen Verfahren ist nicht kompatibel.
+Daher ist nach einem Update das Passwort entweder `freetz` oder falls verfügbar
+das AVM-Gerätepasswort vom Boden des Gerätes.<br>
+Es kann auch schon vor dem Updaten von Freetz ein eigenes Passwort gesetzt werden.<br>
+
+Siehe<br>
+
+   - [b0a475a7](https://github.com/Freetz-NG/freetz-ng/commit/b0a475a7799ec9529523ed2d2440c1b13622a008)<br>
+   - [Passwort setzen](https://freetz-ng.github.io/freetz-ng/make/mod/#passwort-zurucksetzen)<br>
+
+### 2026-11-21
+In der letzten Zeit hat es Sicherheitsverbesserungen rund um das Freetz-Webinterface gegeben.
+Es wurden `modcgi` und `haserl` gepatch und ein CSRF-Schutz eingebaut.
+Außerdem gab es viele Korrekturen rund um `new-login`, ein webbasiertes Loginverfahren mit SID und Timeout.
+Dieses Loginverfahren ist nun das Standardloginverfahren und kann wenn nötig wieder im Freetz-Webif deaktiviert werden.
+Falls `new-login` noch nie konfiguriert wurde ist das Standardpasswort bei alten Geräten `freetz`,
+bei neueren Geräten mit `webgui_pass` ist es das auf den Boden der Fritzbox gedruckte AVM-Passwort!<br>
+Außerdem wurde das Package [Stunnel](make/stunnel) überarbeitet, es ermöglicht den Zugriff auf der Freetz-Webif via HTTPS.
+In der Standardkonfiguration nutzt es der HTTPS-Zertifikat welches im Fritzos hinterlegt ist,
+also entweder ein selbst generiertes oder hochgeladenes.
+Auf das Freetz-Webif kann nach dem Starten von Stunnel über Port `:4433` statt wie bisher `:81` zugegriffen werden: `https://fritz.box:4433/`
+
+Siehe<br>
+
+   - [Passwort zurücksetzen](https://freetz-ng.github.io/freetz-ng/make/mod/#passwort-zurucksetzen)<br>
+   - [Standardloginverfahren ändern](https://freetz-ng.github.io/freetz-ng/make/mod/#standardloginverfahren-andern)<br>
+
+### 2026-11-13
+Eine Firmware kann als "Reproducible build" (`FREETZ_REPRODUCIBLE`) gebaut werden, dh bei<br>
+gleichem GIT-Stand und gleicher .config soll immer ein identisches .image erzeugt werden.<br>
+Falls Fehler bei aktivierter Option auftreten ist die Ursache vermutlich, dass squashfs<br>
+ohne Backport gebaut wurde.<br>
+Abhilfe entsprechend des ausgewählten Gerätes:<br>
+
+   - `make squashfs2-host-recompile`
+   - `make squashfs3-host-recompile` 
+   - `make squashfs4-be-host-recompile`
+   - `make squashfs4-le-host-recompile`
+
+### 2026-11-11
+Der Start von `make` wurde beschleunigt. So wird zum Beispiel `make menuconfig` schneller<br>
+angezeigt und `make olddefconfig` benötigt bei mir nur noch 1,5 statt 9 Sekunden.
+
+Siehe<br>
+
+   - [9c017e00](https://github.com/Freetz-NG/freetz-ng/commit/9c017e0085457bec5dc27f0b397a1e6b753be38a)<br>
+   - [d5bd114b](https://github.com/Freetz-NG/freetz-ng/commit/d5bd114bc436e4abb5e4a98a171f083b9a413f94)<br>
+   - [de15e2f3](https://github.com/Freetz-NG/freetz-ng/commit/de15e2f3b6e35519d129ecf6cb79dc6b67d4cc25)<br>
+
+### 2026-10-26
+Höhere Preise, dafür halber RAM und halber Flash. Bis zu 7 Fritzboxen betroffen.
+
+  - Siehe [Router-FAQ.de: Hat FRITZ! den Speicher (der FRITZ!Box 5690 Pro) halbiert?](https://www.router-faq.de/?id=newsuinfo&newsuinfo=202610_fb5690prospeicher)<br>
+
+### 2026-10-25
+Das menuconfig von kconfig nutzt jetzt das neue Theme `dark`, vorher war es `bluetitle`.<br>
+Es stehen 5 Themes zur Auswahl: `menuconfig` - `Toolchain options` - `Theme for menuconfig`<br>
+
+  - Siehe [28a3e561](https://github.com/Freetz-NG/freetz-ng/commit/28a3e5611371dbfbb361db7f51e9410a87529d4c)<br>
+
+### 2026-10-20
+Es gibt jetzt keine host-tools mehr die ausschliesslich 32-Bit unterstützen. Somit kann alles auch unter aarch64 genutzt werden.<br>
+Siehe<br>
+
+   - [a609823d](https://github.com/Freetz-NG/freetz-ng/commit/a609823d9cade184862e15fa4a18fb721ce0b8a9)<br>
+   - [ee4d76a7](https://github.com/Freetz-NG/freetz-ng/commit/ee4d76a790142f424f4a0b79967877e20adcf422)<br>
+
+### 2026-10-18
+Im menuconfig können bereits manche Fritzos 8.5x ausgwählt werden. Diese sind NICHT GETESTET.<br>
+Außerdem passen viele Patches noch nicht und brechen ab. Workaround: Problem beheben oder Patch deselektieren!<br>
+
 ### 2026-09-29
 AVM hat die Recovery für 1700, 2700 und 5690xgs gepimpt.
 Diese unterstützen nun U-Boot und recovern via IPv6.<br>

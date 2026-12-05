@@ -1,10 +1,12 @@
-mainmenu "Freetz Configuration"
+mainmenu "Freetz-NG Configuration"
 
 config FREETZ_HAVE_DOT_CONFIG
 	bool
 	default y
 
-comment "Freetz revision  -----------------------------------------"
+source "config/ui/news.in"
+
+comment "Freetz revision ------------------------------------------"
 	depends on FREETZ_MENUCONFIG_REVISION
 comment " $(shell,tools/freetz_revision 2>&1)"
 	depends on FREETZ_MENUCONFIG_REVISION

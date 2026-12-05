@@ -44,6 +44,9 @@ config FREETZ_AVM_HAS_TR064
 config FREETZ_AVM_HAS_TR069_FWUPDATE
 	def_bool y
 
+config FREETZ_AVM_HAS_UPNP
+	def_bool y
+
 config FREETZ_AVM_HAS_TELNETD
 	def_bool y
 
@@ -51,6 +54,9 @@ config FREETZ_AVM_HAS_DMESG_LINK
 	def_bool y
 
 config FREETZ_AVM_HAS_CTLMGR_CTL
+	def_bool y
+
+config FREETZ_AVM_HAS_REXTD
 	def_bool y
 
 config FREETZ_AVM_HAS_HOSTAPD

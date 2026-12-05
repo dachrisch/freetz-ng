@@ -116,6 +116,9 @@ config FREETZ_AVM_HAS_TR069_FWUPDATE
 config FREETZ_AVM_HAS_DDNSD
 	def_bool y
 
+config FREETZ_AVM_HAS_UPNP
+	def_bool y
+
 config FREETZ_AVM_HAS_UMTS
 	def_bool y
 
@@ -140,10 +143,16 @@ config FREETZ_AVM_HAS_SAMBA_SMBD
 config FREETZ_AVM_HAS_CTLMGR_CTL
 	def_bool y
 
+config FREETZ_AVM_HAS_DSL_DAEMON
+	def_bool y
+
 config FREETZ_AVM_HAS_SHOWDSLDSTAT
 	def_bool y
 
 config FREETZ_AVM_HAS_DSLD
+	def_bool y
+
+config FREETZ_AVM_HAS_MULTID
 	def_bool y
 
 config FREETZ_AVM_HAS_VPN

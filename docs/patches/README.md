@@ -11,6 +11,9 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
   * **<u>Remove Annex B firmware</u><a id='remove-annex-b-firmware'></a>**<br>
     Remove lib/modules/dsp_*/*-B-dsl.bin. This saves about 330-400 KB of uncompressed data size.
 
+  * **<u>Remove ASSETSD (assets downloader)</u><a id='remove-assetsd'></a>**<br>
+    Remove assetsd (assets downloader) files At least you can no longer download and update: - AVM IP-Sperrliste with eg ExpressVPN and egypt providers Vacation in Egypt? Unfortunately, no access to your Fritzbox! Not even if you chose wrong VPN provider. - Secret and unverifiable german BPjM-Sperrliste
+
   * **[Remove assistant (wizard)](REMOVE_ASSISTANT.md)<a id='remove-assistant'></a>**<br>
     Removes the installation assistant from the web menu.
 
@@ -99,10 +102,13 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
     Remove /usr/bin/dect_update. This utility is only needed to update the dect firmware. This will save about 32kB uncompressed size.
 
   * **<u>Remove dsl_control</u><a id='remove-dsl-control'></a>**<br>
-    Removes /usr/sbin/dsl_control. This saves about 540-669 KB of uncompressed data size. Select this only if you don't use the the DSL modem. See https://web.archive.org/20200701000000/wehavemorefun.de/fritzbox/Dsl_control
+    Removes /usr/sbin/dsl_control. This saves about 540-669 KB of uncompressed data size. Select this only if you don't use the DSL modem. See https://web.archive.org/20200701000000/wehavemorefun.de/fritzbox/Dsl_control
 
   * **[Remove dsld](REMOVE_DSLD.md)<a id='remove-dsld'></a>**<br>
-    Remove DSL daemon (dsld), if you are planning to use your box as a simple IP client ("Internet mitbenutzen") without routing. ATA ("via Lan1") and DSL mode will not work anymore. ATTENTION: You won't be able to use your box as a modem nor a router anymore. As well do *not* use this option if your ATA mode box uses PPPoE passthrough, because in this case dsld is still needed! Furthermore, selecting this patch also selects the UPnP patch, because UPnP must be deactivated anyway for IP clients, otherwise dsld will be used again. You can find the UPnP settings in the German web UI under Einstellungen System Netzwerkeinstellungen Statusinformationen ueber UPnP uebertragen (empfohlen) Thirdly, the usermand patch will also be selected if you activate this option, because kernel module userman.ko always depends on kdsldmod.ko which is stripped by this patch.
+    Remove DSL daemon (dsld), if you are planning to use your box as a simple IP client ("Internet mitbenutzen") without routing. ATA ("via Lan1") and DSL mode will not work anymore. WARNING: Switch to IP client BEFORE flash an image without dsld! ATTENTION: You won't be able to use your box as a modem nor a router anymore. As well do *not* use this option if your ATA mode box uses PPPoE passthrough, because in this case dsld is still needed! Furthermore, selecting this patch also selects the UPnP patch, because UPnP must be deactivated anyway for IP clients, otherwise dsld will be used again. You can find the UPnP settings in the German web UI under Einstellungen System Netzwerkeinstellungen Statusinformationen ueber UPnP uebertragen (empfohlen) Thirdly, the usermand patch will also be selected if you activate this option, because kernel module userman.ko always depends on kdsldmod.ko which is stripped by this patch.
+
+  * **<u>Remove dsl_daemon</u><a id='remove-dsl-daemon'></a>**<br>
+    Removes /usr/sbin/dsl_daemon, the successor of dsl_control. This saves about 1500 KB of uncompressed data size. Select this only if you don't use the DSL modem. For dsl_control see https://web.archive.org/20200701000000/wehavemorefun.de/fritzbox/Dsl_control
 
   * **<u>Remove dtrace</u><a id='remove-dtrace'></a>**<br>
     Remove /usr/bin/dtrace. This utility is only needed to trace ISDN D-channel. This will save about 87kB uncompressed size.
@@ -193,6 +199,9 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
   * **<u>Remove module bins</u><a id='remove-module-bins'></a>**<br>
     Removes these (unused) kernel files: modules.alias.bin modules.builtin.bin modules.dep.bin modules.symbols.bin
+
+  * **<u>Remove MOVED (settings migration)</u><a id='remove-moved'></a>**<br>
+    Removes "moved" binary and related files (270kB uncompressed). MOVED is used for settings migration to a new device.
 
   * **<u>REMOVE_MULTI_ANNEX_FIRMWARE_DIFFS: Remove 2nd Annex firmware</u><a id='remove-multi-annex-firmware-diffs'></a>**<br>
     Remove the diffs to the prime firmware. This saves about 120-230 KB of uncompressed data size and 67 KB of bspatch. Select this only if you don't want to switch the firmware. See https://web.archive.org/20200701000000/www.wehavemorefun.de/fritzbox/Multi-DSL-Firmware

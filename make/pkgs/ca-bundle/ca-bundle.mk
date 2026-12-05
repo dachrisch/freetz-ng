@@ -1,14 +1,12 @@
-$(call PKG_INIT_BIN, 2026-09-25)
+$(call PKG_INIT_BIN, 2026-12-03)
 $(PKG)_SOURCE:=cacert-$($(PKG)_VERSION).pem
-$(PKG)_HASH:=a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+$(PKG)_HASH:=e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 $(PKG)_SITE:=https://curl.se/ca,https://www.curl.se/ca,https://curl.haxx.se/ca
 ### WEBSITE:=https://www.curl.se/ca
 ### STEWARD:=fda77
 
 $(PKG)_BINARY:=$($(PKG)_DIR)/cacert.pem
 $(PKG)_TARGET_BINARY:=$($(PKG)_DEST_DIR)/etc/ssl/certs/ca-bundle.crt
-
-$(PKG)_STARTLEVEL=30
 
 
 define $(PKG)_CUSTOM_UNPACK

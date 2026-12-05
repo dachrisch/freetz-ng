@@ -16,6 +16,7 @@
 /cpio
 /crc32
 /debugfs
+/depmod
 /dos2unix
 /e2fsck
 /eva2bzimage
@@ -25,6 +26,7 @@
 /file
 /find-squashfs
 /ftp
+/gawk
 /genext2fs
 /gperf
 /gunzip
@@ -49,7 +51,6 @@
 /openssl
 /patch
 /patchelf
-/patchelf-target
 /sed
 /sfk
 /sha1sum

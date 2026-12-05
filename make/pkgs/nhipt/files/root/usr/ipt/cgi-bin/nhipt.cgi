@@ -1,21 +1,29 @@
 #!/bin/sh
 
 post_string=""
-if [ "$REQUEST_METHOD" = "POST" ]; then
-	read post_string
+# rc.nhipt also sources this script for local configuration.
+if [ "$NHIPT_CONFIG" != "box" ] && [ -n "$REQUEST_METHOD" ]; then
+	_CGI_CSRF_SCOPE=nhipt
+	. /usr/lib/libmodcgi.sh
+	if [ "$REQUEST_METHOD" = "POST" ]; then
+		# The CSRF check may already have consumed stdin; replay its body.
+		csrf_check__read_post
+		post_string=$(cat "$_CGI_POST_FILE")
+	fi
 fi
 for INPUT_INTERFACE in $(ifconfig | grep ^[a-z] | cut -f1 -d ' '); do
 	x=$x+"$INPUT_INTERFACE"
 done
 lanip="$(ifconfig | grep -v lan:0 | grep -A 2 lan | awk -F'[ :]+' '/inet addr/{print $4}')"
 ###POSTBACK INTERFACE
-if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = "box" ]; then
+# GET/HEAD only render the interface, including legacy action URLs.
+if [ "$REQUEST_METHOD" = "POST" ] || [ "$NHIPT_CONFIG" = "box" ]; then
 
 # Ermitteln der Log Datei vom syslogd:
 	logfile="$(ps | grep -v "grep" | grep -e "syslogd" | awk '{i=1; while (i<=20){ if ($i == "-O"){ print $(i+1)}; i++;}}')"
 
 # awk Error Lines + 20 = Real Line
-	(awk -v SYSLOGDFILE=$logfile -v IFCS=$x -v PSTR=$post_string -v QSTR=$QUERY_STRING -v LANIP=$lanip 'BEGIN {
+	(awk -v SYSLOGDFILE="$logfile" -v IFCS="$x" -v PSTR="$post_string" -v QSTR="$QUERY_STRING" -v LANIP="$lanip" 'BEGIN {
 		myIP = ENVIRON["REMOTE_ADDR"];
 		changed = 0; 		# FW CONFIGURATION CHANGED
 		dirchanged = 0; 	# DIRECTORIES CHANGED
@@ -47,7 +55,7 @@ if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = 
 		if (login==1) {
 			if(myConf["LOGTARGET"] == "syslog"){ logtarget = 1; } else { logtarget = 0; }
 			if (ENVIRON["REQUEST_METHOD"] == "POST" || ENVIRON["NHIPT_CONFIG"] == "box") {
-				n = split(urldecode(PSTR), PA, "&"); for (i=1;i<=n;i++) {split(PA[i], PM, "=");Param[PM[1]] = PM[2]}
+				readParams(PSTR);
 				if (ENVIRON["NHIPT_CONFIG"] == "box") {
 					delete Param;
 					Param["AIRBAG"] = myConf["AIRBAG"]
@@ -69,6 +77,7 @@ if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = 
 					if (ENVIRON["NHIPT_START_LOG"] == "start") {Param["STRTLOG"] = "start";}
 					noloadmodules=1;
 				}
+				validateParams();
 				if (Param["IPV6"] == 1){myCmdPrefix = "ip6";} else {myCmdPrefix = "ip";}
 				table	   = Param["TABLE"];
 				targetSet  = 0;
@@ -87,7 +96,7 @@ if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = 
 						if (Param["GETSYSLOG"] > ""){myCmd = "grep -v -E \"DECT|DCT|dect|SRC=\" " SYSLOGDFILE ".2 " SYSLOGDFILE ".1 " SYSLOGDFILE ".0 " SYSLOGDFILE " | tail -n 50"; ret = system(myCmd);}
 					}
 				} else {
-					if (Param["GETFWLOG"] > "")	{myCmd = "tail -n 50 " myConf["LOGD"] "/system.log | grep 'SRC='"; ret = system(myCmd);}
+					if (Param["GETSYSLOG"] > "")	{myCmd = "tail -n 50 " myConf["LOGD"] "/system.log"; ret = system(myCmd);}
 					if (Param["GETFWLOG"] > "")	{myCmd = "tail -n 50 " myConf["LOGD"] "/fw.log"; ret = system(myCmd);}
 				}
 #				if (Param["GETFWLOG"] > "")	{myCmd = "tail -n 50 " myConf["LOGD"] "/fw.log"; ret = system(myCmd);}
@@ -101,7 +110,7 @@ if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = 
 					ret = loadModules();
 					ret = persist("settings");}
 				if (Param["SETIP"] == "set")    {cfgchanged=1; myCmd = ""; myConf["ADMINIP"] = Param["ADMIP"]; persist("settings");}
-				if (Param["EXEC"] == "execute") {myCmd = Param["EXPERT"];  	ret = system(myCmd);  if (ret==0){changed=1;}; }
+				if (Param["EXEC"] == "execute") {myCmd = expertCommand(Param["EXPERT"]);  	ret = system(myCmd);  if (ret==0){changed=1;}; }
 				if (Param["MODE"] == "New")     {myCmd = myCmdPrefix "tables -t " table " -N " Param["CHAIN"];	ret = system(myCmd);  if (ret==0){changed=1;}}
 				if (Param["DOIT"] == "Insert")  {myCmd = "";
 					iprange    = "-m iprange ";
@@ -125,35 +134,37 @@ if [ "$QUERY_STRING" != "" ] || [ "$post_string" != "" ] || [ "$NHIPT_CONFIG" = 
 					if (index(Param["O"],"!") > 0) { x = "! "; gsub(/!/,"",Param["O"]);} else { x = ""; }
 					if (Param["O"] > "") {myCmd = myCmd "-o " x Param["O"] " ";}
 					if (index(Param["P"],"!") > 0) { x = "! "; gsub(/!/,"",Param["P"]);} else { x = ""; }
-					if (Param["P"] == "icmp" && Param["EXTRA"] > "") {myCmd = myCmd "-p " x Param["P"] " --icmp-type " Param["EXTRA"] " ";} else if (Param["P"] > "") {myCmd = myCmd "-p " x Param["P"] " ";}
+					if (Param["P"] == "icmp" && Param["EXTRA"] > "") {myCmd = myCmd "-p " x Param["P"] " --icmp-type " shellquote(Param["EXTRA"]) " ";} else if (Param["P"] > "") {myCmd = myCmd "-p " x Param["P"] " ";}
 
-					if (Param["MODULE"] == "state") { myCmd = myCmd state "--state " Param["EXTRA"] " "; state="";}
-						else if (Param["MODULE"] == "comment") { system("modprobe ipt_comment"); myCmd = myCmd comment "--comment \47" Param["EXTRA"] "\47 "; comment="";}
-						else if (Param["MODULE"] == "ah") { system("modprobe xt_ah"); myCmd = myCmd ah "--ahspi " Param["EXTRA"] " "; ah="";}
-						else if (Param["MODULE"] == "esp") { system("modprobe xt_esp"); myCmd = myCmd esp "--espspi " Param["EXTRA"] " "; esp="";}
+					if (Param["MODULE"] == "state") { myCmd = myCmd state "--state " shellquote(Param["EXTRA"]) " "; state="";}
+						else if (Param["MODULE"] == "comment") { system("modprobe ipt_comment"); myCmd = myCmd comment "--comment " shellquote(Param["EXTRA"]) " "; comment="";}
+						else if (Param["MODULE"] == "ah") { system("modprobe xt_ah"); myCmd = myCmd ah "--ahspi " shellquote(Param["EXTRA"]) " "; ah="";}
+						else if (Param["MODULE"] == "esp") { system("modprobe xt_esp"); myCmd = myCmd esp "--espspi " shellquote(Param["EXTRA"]) " "; esp="";}
 					if (index(Param["SPORT"],"!") > 0) { x = "! "; gsub(/!/,"",Param["SPORT"]);} else { x = ""; }
 					if (Param["SPORT"] > "" &&  index(Param["SPORT"],",") == 0  && index(Param["SPORT"],":") == 0)  {myCmd = myCmd "--sport " x Param["SPORT"] " ";}
 					if (Param["SPORT"] > "" && (index(Param["SPORT"],",") > 0   || index(Param["SPORT"],":") >  0)) {myCmd = myCmd multiport x "--sports " Param["SPORT"] " "; multiport="";}
 					if (index(Param["DPORT"],"!") > 0) { x = "! "; gsub(/!/,"",Param["DPORT"]);} else { x = ""; }
 					if (Param["DPORT"] > "" &&  index(Param["DPORT"],",") == 0  && index(Param["DPORT"],":") == 0)  {myCmd = myCmd "--dport " x Param["DPORT"] " ";}
 					if (Param["DPORT"] > "" && (index(Param["DPORT"],",") > 0   || index(Param["DPORT"],":") >  0)) {myCmd = myCmd multiport x "--dports " Param["DPORT"] " "; multiport="";}
-					if (Param["ACTION"] == "LOG" && Param["EXTRA"] >  "") {myCmd = myCmd "-j LOG --log-prefix " Param["EXTRA"]  " ";targetSet=1;}
+					if (Param["ACTION"] == "LOG" && Param["EXTRA"] >  "") {myCmd = myCmd "-j LOG --log-prefix " shellquote(Param["EXTRA"])  " ";targetSet=1;}
 					if (Param["ACTION"] == "LOG" && Param["EXTRA"] == "") {myCmd = myCmd "-j LOG --log-prefix \"[IPT] \"";targetSet=1;}
 					if (Param["ACTION"] == "LOG" && Param["EXTRA"] == "") {myCmd = myCmd "-j LOG --log-prefix \"[IPT] \"";targetSet=1;}
-					if (Param["ACTION"] == "DNAT" && Param["EXTRA"] >  "") {myCmd = myCmd "-j DNAT --to-destination " Param["EXTRA"]  " ";targetSet=1;}
-					if (Param["ACTION"] == "SNAT" && Param["EXTRA"] >  "") {myCmd = myCmd "-j SNAT --to-source " Param["EXTRA"]  " ";targetSet=1;}
-					if (Param["ACTION"] == "MASQUERADE" && Param["EXTRA"] >  "") {system("modprobe ipt_MASQUERADE");myCmd = myCmd "-j MASQUERADE --to-ports " Param["EXTRA"]  " ";targetSet=1;}
-					if (Param["ACTION"] == "CONNMARK" && Param["EXTRA"] >  "") {myCmd = myCmd "-j CONNMARK --set-mark " Param["EXTRA"]  " ";targetSet=1;}
-					if (Param["ACTION"] == "REDIRECT" && Param["EXTRA"] >  "") {system("modprobe ipt_REDIRECT"); myCmd = myCmd "-j REDIRECT --to-ports " Param["EXTRA"]  " ";targetSet=1;}
-					if (Param["ACTION"] == "MARK" && Param["EXTRA"] >  "") {system("modprobe xt_MARK\nmodprobe xt_mark"); myCmd = myCmd "-j MARK --set-mark " Param["EXTRA"]  " ";targetSet=1;}
+					if (Param["ACTION"] == "DNAT" && Param["EXTRA"] >  "") {myCmd = myCmd "-j DNAT --to-destination " shellquote(Param["EXTRA"])  " ";targetSet=1;}
+					if (Param["ACTION"] == "SNAT" && Param["EXTRA"] >  "") {myCmd = myCmd "-j SNAT --to-source " shellquote(Param["EXTRA"])  " ";targetSet=1;}
+					if (Param["ACTION"] == "MASQUERADE" && Param["EXTRA"] >  "") {system("modprobe ipt_MASQUERADE");myCmd = myCmd "-j MASQUERADE --to-ports " shellquote(Param["EXTRA"])  " ";targetSet=1;}
+					if (Param["ACTION"] == "CONNMARK" && Param["EXTRA"] >  "") {myCmd = myCmd "-j CONNMARK --set-mark " shellquote(Param["EXTRA"])  " ";targetSet=1;}
+					if (Param["ACTION"] == "REDIRECT" && Param["EXTRA"] >  "") {system("modprobe ipt_REDIRECT"); myCmd = myCmd "-j REDIRECT --to-ports " shellquote(Param["EXTRA"])  " ";targetSet=1;}
+					if (Param["ACTION"] == "MARK" && Param["EXTRA"] >  "") {system("modprobe xt_MARK\nmodprobe xt_mark"); myCmd = myCmd "-j MARK --set-mark " shellquote(Param["EXTRA"])  " ";targetSet=1;}
 					if (Param["ACTION"] == "NOTRACK") {system("modprobe xt_NOTRACK"); myCmd = myCmd "-j NOTRACK " Param["EXTRA"]  " ";targetSet=1;}
 					if (targetSet==0) {myCmd = myCmd "-j " Param["ACTION"];}
 
 					ret = system(myCmd);
 					if (ret==0){changed=1;}
 				}
-			} else {
-				n = split(urldecode(QSTR), PA, "&"); for (i=1;i<=n;i++) {split(PA[i], PM, "=");Param[PM[1]] = PM[2]}
+			}
+			# Links now submit POST; keep their query parameters for the action.
+			if (ENVIRON["REQUEST_METHOD"] == "POST" && ENVIRON["NHIPT_CONFIG"] != "box") {
+				readParams(QSTR); validateParams();
 				table	   = Param["TABLE"];
 				if (Param["IPV6"] == 1){myCmdPrefix = "ip6";} else {myCmdPrefix = "ip";}
 				if (Param["MODE"] != "UP" || Param["MODE"] != "DN") {
@@ -225,7 +236,7 @@ function checkAirbag(){
 		if (myModules["iptable_nat"] == 1){
 			tst = system("iptables -t nat -S PREROUTING 1 | grep " RCOD " | grep \"ACCEPT\" 1> /dev/null");
 			if (tst != 0) {ret += system("iptables -t nat -I PREROUTING 1 -s " RCOD " -j ACCEPT");}
-			tst = system("iptables -t nat -S OUTPUT 1 | grep " RCOnoloadmodules=D " | grep \"ACCEPT\" 1> /dev/null");
+			tst = system("iptables -t nat -S OUTPUT 1 | grep " RCOD " | grep \"ACCEPT\" 1> /dev/null");
 			if (tst != 0) {ret += system("iptables -t nat -I OUTPUT 1 -d " RCOD " -j ACCEPT");}
 			tst = system("iptables -t nat -S POSTROUTING 1 | grep " RCOD " | grep \"ACCEPT\" 1> /dev/null");
 			if (tst != 0) {ret += system("iptables -t nat -I POSTROUTING 1 -d " RCOD " -j ACCEPT");}
@@ -241,8 +252,8 @@ function loadModules(){
 		for (x in Param) {if (index(Param[x], "ip_conntrack") > 0) {conntrack=1;} if (index(Param[x], "ip_nat") > 0) {nat=1;} if (index(Param[x], "iptable_mangle") > 0) {mangle=1;} if (index(Param[x], "iptable_raw") > 0) {raw=1;}}
 		if (conntrack==1){Param["ip_conntrack"] = "ip_conntrack";}
 		if (nat==1)		{Param["ip_nat"] = "ip_nat"; if (myModules["iptable_nat"] != 1) {system("modprobe iptable_nat"); changed=1;}} else { if (myModules["iptable_nat"] == 1){ system("rmmod ipt_REDIRECT\nrmmod iptable_nat"); changed=1;}}
-		if (mangle==1)	{if (myModules["iptable_mangle"] != 1) {system("modprobe iptable_mangle") changed=1;}} else { if (myModules["iptable_mangle"] == 1){ system("rmmod iptable_mangle"); changed=1;}}
-		if (raw==1)		{if (myModules["iptable_raw"] != 1) {system("modprobe iptable_raw") changed=1;}} else { if (myModules["iptable_raw"] == 1){ system("rmmod iptable_raw"); changed=1;}}
+		if (mangle==1)	{if (myModules["iptable_mangle"] != 1) {system("modprobe iptable_mangle"); changed=1;}} else { if (myModules["iptable_mangle"] == 1){ system("rmmod iptable_mangle"); changed=1;}}
+		if (raw==1)		{if (myModules["iptable_raw"] != 1) {system("modprobe iptable_raw"); changed=1;}} else { if (myModules["iptable_raw"] == 1){ system("rmmod iptable_raw"); changed=1;}}
 		for (x in y){
 			if (Param["ip_conntrack" y[x]] == ("ip_conntrack" y[x]) && myModules["ip_conntrack" y[x]] != 1) {ret = system("modprobe ip_conntrack" y[x]); print "Loading " x " ..."; changed=1;}
 			else if (Param["ip_conntrack" y[x]] == "" && myModules["ip_conntrack" y[x]] == 1) {ret = system("rmmod ip_conntrack" y[x]); print "Un-Load " x "..."; changed=1;}
@@ -466,6 +477,14 @@ function loadSettings(){
 #	if (myConf["BACK"] == "") { myConf["BACK"] = myRoot;}
 	if (myConf["LOGD"] == "") { myConf["LOGD"] = myRoot;}
 	myConf["MYIP"] = myIP;
+	# These saved/fallback values are interpolated into shell commands as well.
+	validateValue("PORT", myConf["PORT"]);
+	validateValue("ROOT", myConf["ROOT"]);
+	validateValue("LOGDIR", myConf["LOGD"]);
+	validateValue("BACDIR", myConf["BACK"]);
+	validateValue("BOOTDIR", myConf["BOOTDIR"]);
+	validateValue("ADMIP", myConf["ADMINIP"]);
+	validateValue("DELAY", myConf["DELAY"]);
 	return stat;
 }
 function saveSettings(Settings){
@@ -484,6 +503,98 @@ function saveSettings(Settings){
 	}
 	return ret;
 }
+# Request values reach system() and generated boot scripts. Validate both
+# POST fields and action-URL fields; EXTRA must also survive rules replay.
+# EXPERT is restricted separately to one iptables/ip6tables invocation.
+function invalidParam() {
+	print "Invalid NHIPT parameter." > "/dev/stderr";
+	exit 1;
+}
+function validateValue(key, value) {
+	if (value == "") return;
+	if (key == "TABLE" && value !~ /^(filter|nat|mangle|raw|security)$/) invalidParam();
+	if ((key == "CHAIN" || key == "ACTION") && value !~ /^[a-zA-Z0-9_][a-zA-Z0-9_.:+-]*$/) invalidParam();
+	if ((key == "P" || key == "MODULE") && value !~ /^!?[a-zA-Z0-9_][a-zA-Z0-9_-]*$/) invalidParam();
+	if ((key == "I" || key == "O") && value !~ /^!?[a-zA-Z0-9_.:][a-zA-Z0-9_.:+-]*$/) invalidParam();
+	if ((key == "S" || key == "D") && value !~ /^!?[a-zA-Z0-9_.:][a-zA-Z0-9_.:\/-]*$/) invalidParam();
+	if ((key == "SPORT" || key == "DPORT") && value !~ /^!?[a-zA-Z0-9_][a-zA-Z0-9_:,-]*$/) invalidParam();
+	if ((key == "IDX" || key == "J" || key == "PORT" || key == "DELAY") && value !~ /^[0-9]+$/) invalidParam();
+	if (key == "ROW" && value != "A" && value !~ /^[0-9]+$/) invalidParam();
+	if ((key == "IPV6" || key == "AIRBAG" || key == "DSLDOFF") && value !~ /^[01]$/) invalidParam();
+	if (key == "ADMIP" && value !~ /^[0-9.\/]+$/) invalidParam();
+	if (key == "SERVERIP" && value !~ /^[a-fA-F0-9.:]+$/) invalidParam();
+	if ((key == "BACDIR" || key == "LOGDIR" || key == "ROOT" || key == "BOOTDIR") && value !~ /^\/[a-zA-Z0-9_.\/:+-]*$/) invalidParam();
+	if (key == "BOOT" && value !~ /^(usb|flash)$/) invalidParam();
+	if (key == "BOOTSTRAP" && value !~ /^(freetz|debug)$/) invalidParam();
+	if (key == "LOGTO" && value !~ /^(internal|syslog)$/) invalidParam();
+	if (key == "EXTRA" && value !~ /^[a-zA-Z0-9_.,:\/ +!@%=-]*$/) invalidParam();
+}
+function validateParams(    key) {
+	for (key in Param) validateValue(key, Param[key]);
+	# NOTRACK has no target arguments; do not accept additional iptables options.
+	if (Param["ACTION"] == "NOTRACK" && Param["EXTRA"] != "") invalidParam();
+}
+function readParams(encoded,    count, fields, field, pos, key) {
+	# Split first, then decode each field exactly once (including encoded &/=).
+	count = split(encoded, fields, "&");
+	for (field=1; field<=count; field++) {
+		pos = index(fields[field], "=");
+		if (pos) {
+			key = urldecode(substr(fields[field], 1, pos-1));
+			Param[key] = urldecode(substr(fields[field], pos+1));
+		}
+	}
+}
+function shellquote(value) {
+	gsub(/\47/, "\47\42\47\42\47", value);
+	return "\47" value "\47";
+}
+function expertCommand(value,    words, count, word, quoted, active, i, c, option, arg, pos, named, j, k, needsname, rename, command) {
+	# Rules are later replayed as shell scripts: reject substitutions and controls
+	# even inside quoted values. Keep quotes/spaces and IPv6/LOG brackets usable.
+	if (value ~ /[^][a-zA-Z0-9_.,:\/ +!@%=\42\47\t-]/) invalidParam();
+	for (i=1; i<=length(value); i++) {
+		c = substr(value, i, 1);
+		if (quoted != "") {
+			if (c == quoted) quoted = ""; else word = word c;
+		} else if (c == "\42" || c == "\47") {
+			quoted = c; active = 1;
+		} else if (c == " " || c == "\t") {
+			if (active) {words[++count] = word; word = ""; active = 0;}
+		} else {word = word c; active = 1;}
+	}
+	if (quoted != "") invalidParam();
+	if (active) words[++count] = word;
+	if (words[1] != "iptables" && words[1] != "ip6tables") invalidParam();
+	command = words[1];
+	split("match jump goto protocol new-chain rename-chain", named, " ");
+	for (i=2; i<=count; i++) {
+		option = words[i]; pos = index(option, "=");
+		arg = pos ? substr(option, pos+1) : words[i+1];
+		if (pos) option = substr(option, 1, pos-1);
+		# Allow no-argument short options together (-nvL), but keep values separate.
+		if (option ~ /^-[^-]./) {
+			for (k=2; k<length(option); k++)
+				if (index("nvxfV046", substr(option, k, 1)) == 0) invalidParam();
+			option = "-" substr(option, length(option), 1);
+		}
+		# getopt_long also accepts abbreviated --modprobe options, e.g. --mo.
+		if (option == "-M" ||
+		    (length(option) > 2 && index("--modprobe", option) == 1)) invalidParam();
+		needsname = (option ~ /^-[mjgpNE]$/); rename = (option == "-E");
+		for (j in named) {
+			if (length(option) > 2 && index("--" named[j], option) == 1) {
+				needsname = 1;
+				if (named[j] == "rename-chain") rename = 1;
+			}
+		}
+		# Match/target/protocol and new chain names can trigger shared-library loads.
+		if (needsname && arg !~ /^[a-zA-Z0-9_][a-zA-Z0-9_.:+-]*$/) invalidParam();
+		if (rename && words[i+(pos ? 1 : 2)] !~ /^[a-zA-Z0-9_][a-zA-Z0-9_.:+-]*$/) invalidParam();
+		command = command " " shellquote(words[i]);
+	}
+	return command;
+}
 function urldecode (s) {
 	hextab["0"] = 0; hextab["8"] = 8;
 	hextab["1"] = 1; hextab["9"] = 9;
@@ -494,7 +605,7 @@ function urldecode (s) {
 	hextab["6"] = 6; hextab["E"] = hextab["e"] = 14;
 	hextab["7"] = 7; hextab["F"] = hextab["f"] = 15;
  	decoded = "";
-	i = 1;RELATED,ESTABLISHED
+	i = 1;
 	len = length (s);
 	while ( i <= len ) {
 		c = substr (s, i, 1);
@@ -506,6 +617,7 @@ function urldecode (s) {
 					print "WARNING: invalid hex encoding: %" c1 c2 | "cat >&2";
 				} else {
 					code = 0 + hextab[c1] * 16 + hextab[c2] + 0;
+					if (code == 0) invalidParam();
 					c = sprintf ("%c", code);
 					i = i + 2;
 				}
@@ -522,8 +634,7 @@ function urldecode (s) {
 } # end urldecode
 	{
 	} # end main
-	END
-	{
+	END {
 	}' 2>&1) >> /var/tmp/nhipt.log
 fi
 
@@ -556,7 +667,7 @@ else
 	if [ -n "$(ip6tables -S -t raw 	  | grep -e '^Table does not exist')" ]; then touch /var/tmp/ip6traw.tmp; else ip6tables -t raw -S > /var/tmp/ip6traw.tmp; fi
 fi
 
-  echo "$(awk -v IFCS=$x -v PSTR=$post_string -v QSTR=$QUERY_STRING 'BEGIN {
+  echo "$(awk -v IFCS="$x" -v PSTR="$post_string" -v QSTR="$QUERY_STRING" -v CSRF_TOKEN="$_CGI_CSRF_TOKEN" 'BEGIN {
 	print "Content-type: text/html"
 	print ""
 	print "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\"  \"http://www.w3.org/TR/html4/strict.dtd\">";
@@ -567,6 +678,9 @@ fi
 	print "<meta http-equiv=\"pragma\" content=\"no-cache\">";
 	print "<meta http-equiv=\"expires\" content=\"-1\">";
 	print "<meta name=\"expires\" content=\"0\">";
+	print "<meta name=\"csrf-token\" content=\"" CSRF_TOKEN "\">";
+	while ((getline csrfLine < "/usr/lib/mod/cgi/csrf.js") > 0) { print csrfLine; }
+	close("/usr/lib/mod/cgi/csrf.js");
 	print "<STYLE>";
 	print "TR			{background-color:#FFFFFF;}";
 	print "TR:hover		{background-color:#CCCCCC;}";
@@ -616,11 +730,13 @@ fi
 	#END CHECK
 	if(login != 1){print "<BR><BR><BR><H1>ACCESS DENIED FROM IP : " myIP "</H1>\n</BODY>\n</HTML>"; exitSwitch=1; exit 0;};
 	myURL = ENVIRON["SCRIPT_NAME"];
+	csrfInput = "<INPUT TYPE=HIDDEN NAME=csrf_token VALUE=\"" CSRF_TOKEN "\">";
 	admIP = RCOD;
 	settingsPrinted = 0;
 	myIP  = ENVIRON["REMOTE_ADDR"];
 	n = split(QSTR, PA, "&"); for (i=1;i<=n;i++) {split(PA[i], PM, "=");Param[PM[1]] = PM[2]}
 	CurrentJumpMark = Param["J"];
+	if (CurrentJumpMark !~ /^[0-9]+$/) CurrentJumpMark = 0;
 	if (Param["MODE"]=="EDT"){ editRule=1; } else {editRule = 0}
 	JumpMark = (CurrentJumpMark + 1) % 9;
 	if (admIP == "") { ifcIP = myIP; ipStr = "SET ";} else { ifcIP = admIP;  ipStr = "CHANGE ";}
@@ -682,8 +798,8 @@ function AdminIFC () {
 	if (myConf["DSLDOFF"] == "1") {dsldoff=" checked";}
 	if (myConf["ADMINIP"] > "") {adminr="adming";} else {adminr="adminr";}
 	myStr = "<TABLE cellspacing=\"0\" WIDTH=100%><TR><TH COLSPAN=3>INTERFACE SETTINGS </TH></TR>";
-	myStr = myStr "<FORM METHOD=POST ACTION=" myURL "><TR><TH class=right>" ipStr "ADMIN IP : </TH><TD COLSPAN=2><INPUT CLASS=" adminr " TYPE=TEXT NAME=ADMIP VALUE=\"" ifcIP "\"></TD><TD><INPUT TYPE=SUBMIT NAME=SETIP VALUE=set></TD></TR></FORM>";
-	myStr = myStr "<FORM METHOD=POST ACTION=" myURL ">";
+	myStr = myStr "<FORM METHOD=POST ACTION=" myURL ">" csrfInput "<TR><TH class=right>" ipStr "ADMIN IP : </TH><TD COLSPAN=2><INPUT CLASS=" adminr " TYPE=TEXT NAME=ADMIP VALUE=\"" ifcIP "\"></TD><TD><INPUT TYPE=SUBMIT NAME=SETIP VALUE=set></TD></TR></FORM>";
+	myStr = myStr "<FORM METHOD=POST ACTION=" myURL ">" csrfInput;
 	myStr = myStr "<TR><TH class=right>SET BACKUP DIRECTORY : </TH><TD COLSPAN=2><INPUT CLASS=admin TYPE=TEXT NAME=BACDIR VALUE=\"" myConf["BACK"] "\"></TD></TR>";
 if (nolog == 0) {
 	myStr = myStr "<TR><TH class=right>SET LOG DIRECTORY : </TH><TD COLSPAN=2><INPUT CLASS=admin TYPE=TEXT NAME=LOGDIR VALUE=\"" myConf["LOGD"] "\"></TD></TR>";
@@ -725,6 +841,14 @@ if (myConf["BOOT"]=="usb") {
 	myStr = myStr "</FORM></TABLE>";
 	return myStr;
 }
+function html(value) {
+	gsub(/&/, "\\&amp;", value);
+	gsub(/</, "\\&lt;", value);
+	gsub(/>/, "\\&gt;", value);
+	gsub(/\42/, "\\&quot;", value);
+	gsub(/\47/, "\\&#39;", value);
+	return value;
+}
 function cbOption(comp, value, caption){if (comp==value){checked=" SELECTED";} else {checked="";} return "<OPTION VALUE=\"" value "\" " checked ">" caption "</OPTION>";}
 function cbModule(name,caption){ return ("<INPUT TYPE=CHECKBOX NAME=\"" name "\"  VALUE=\"" name "\"  " checkModule(name)  "> " caption);}
 function checkModule (name){	if (myModules[name] == 1) {return " checked";} else {return "";}}
@@ -733,7 +857,7 @@ function AdminButtons(){
 	if (check["changed"] == 0)   {prStyle = "ok";} else {prStyle = "error";}
 	if (check["log_deamon"] == 0){lgStyle = "ok"; lgAction="<INPUT TYPE=SUBMIT NAME=STOPLOG VALUE=\"stop logging\">"; } else {lgStyle = "error"; lgAction="<INPUT TYPE=SUBMIT NAME=STRTLOG VALUE=\"start logging\">";}
 	myStr = "<TABLE cellspacing=\"0\" WIDTH=100%><TR><TH COLSPAN=3>ACTIONS</TH></TR>";
-	myStr = myStr "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#END" JumpMark"><TR><TD COLSPAN=3 CLASS=" prStyle "><INPUT TYPE=SUBMIT NAME=PERSIST VALUE=\"persist rules\"></TD></TR>";
+	myStr = myStr "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#END" JumpMark">" csrfInput "<TR><TD COLSPAN=3 CLASS=" prStyle "><INPUT TYPE=SUBMIT NAME=PERSIST VALUE=\"persist rules\"></TD></TR>";
 	if (nolog == 0){
 		myStr = myStr "<TR CLASS=solid><TD COLSPAN=3 CLASS=" lgStyle ">" lgAction "</TD></TR>\
 		<TR CLASS=solid><TD COLSPAN=3><INPUT TYPE=SUBMIT NAME=GETSTAT VALUE=\"check status\"></TD></TR>\
@@ -753,7 +877,7 @@ function AdminButtons(){
 }
 function myTBHL (chain) {
 	formPrinted = 1;
-	print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#" table ipv6 chain JumpMark ">"
+	print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#" table ipv6 chain JumpMark ">" csrfInput
 	print "<TR class=solid><TD COLSPAN=\"11\" class=noborder><A NAME=" table ipv6 chain CurrentJumpMark "><INPUT TYPE=HIDDEN NAME=CHAIN VALUE=" chain "><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 ">&nbsp;</TD></TR><TR><TH COLSPAN=\"11\">RULES FOR CHAIN " chain " [ " table " ] [ " ipv6txt " ]</TH></TR>";
 	print "<TR><TH>ID</TH><TH>Source IP</TH><TH>Dest IP</TH><TH>In IFC</TH><TH>Out IFC</TH><TH>Prot</TH><TH>Module</TH><TH>S-Port</TH><TH>D-Port</TH><TH>Action</TH><TH>Param</TH><TH>Edit</TH></TR>";
 }
@@ -770,7 +894,7 @@ function myTBHL (chain) {
 			if (MySection == "-P") {
 				print "<TR><TD COLSPAN=4 class=noborder>&nbsp;</TD></TR><TR><TH COLSPAN=4>CUSTOM CHAINS</TH></TR>";
 				inSubTable=1;
-				print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark "><TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
+				print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark ">" csrfInput "<TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
 			}
 			inSubTable=0; print "</TABLE><P></TD><TD CLASS=noborder COLSPAN=9></TD></TR>"
 		}
@@ -811,23 +935,23 @@ function myTBHL (chain) {
 		Chains[nTables,1] = $2;
 		Chains[nTables,2] = 0;
 		if (myArray["Target"] == "ACCEPT") {NewPol = "DROP";} else {NewPol = "ACCEPT";}
-		print "<TR><TD>" myArray["Chain"] "</TD><TD class=" myArray["Target"] ">" myArray["Target"] "</TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=" NewPol "&J=" JumpMark "#P" table ipv6 JumpMark ">[change]</A></TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=PURGE&J=" JumpMark "#P" table ipv6 JumpMark ">[purge]</A></TD></TR>";
+		print "<TR><TD>" myArray["Chain"] "</TD><TD class=" myArray["Target"] ">" myArray["Target"] "</TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=" NewPol "&J=" JumpMark "#P" table ipv6 JumpMark " onclick=\"return csrfPost(this.href)\">[change]</A></TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=PURGE&J=" JumpMark "#P" table ipv6 JumpMark " onclick=\"return csrfPost(this.href)\">[purge]</A></TD></TR>";
 	} else if (myArray["Action"] == "-N") {
 		if (MySection != $1) {inSubTable=1; print "<TR><TD COLSPAN=4 class=noborder>&nbsp;</TD></TR><TR><TH COLSPAN=4>CUSTOM CHAINS</TH></TR>"; }
 		nTables++;  Chains[nTables,1] = $2; Chains[nTables,2] = 0;
 		nCChains++; CChains[nCChains] = $2;
 		inSubTable=1;
-		print "<TR><TD COLSPAN=\"2\">" myArray["Chain"] "</TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=DEL&J=" JumpMark "#P" table ipv6 JumpMark ">[Del]</A></TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=PURGE&J=" JumpMark "#P" table ipv6 JumpMark ">[purge]</A></TD></TR>";
+		print "<TR><TD COLSPAN=\"2\">" myArray["Chain"] "</TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=DEL&J=" JumpMark "#P" table ipv6 JumpMark " onclick=\"return csrfPost(this.href)\">[Del]</A></TD><TD><A HREF=" myURL "?MODE=POL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&POL=PURGE&J=" JumpMark "#P" table ipv6 JumpMark " onclick=\"return csrfPost(this.href)\">[purge]</A></TD></TR>";
 	} else {
 		if (MySection != $1){
 			if (MySection != "-N") { print "<TR><TD COLSPAN=4 class=noborder>&nbsp;</TD></TR><TR><TH COLSPAN=4>CUSTOM CHAINS</TH></TR>"; }
 			inSubTable=1;
-			print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark "><TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
+			print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark ">" csrfInput "<TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
 			if (settingsPrinted == 0) {settingsPrinted=1;
 				print "</TABLE><P></TD><TD COLSPAN=6 class=noborder>" AdminIFC() "</TD><TD class=noborder></TD><TD COLSPAN=2 class=noborder>" AdminButtons() "</TD></TR>";
 				inSubTable=0;
-				print "<FORM METHOD=POST ACTION=" myURL ">";
-				print "<TR><TH COLSPAN=\"2\">Experts only: /var/mod/root # </TH><TD COLSPAN=\"9\"><INPUT TYPE=TEXT NAME=EXPERT class=expert></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
+				print "<FORM METHOD=POST ACTION=" myURL ">" csrfInput;
+			print "<TR><TH COLSPAN=\"2\">Experts only: iptables / ip6tables </TH><TD COLSPAN=\"9\"><INPUT TYPE=TEXT NAME=EXPERT class=expert></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
 				} else {inSubTable=0; print "</TABLE><P></TD><TD CLASS=noborder COLSPAN=9></TD></TR>"}
 			}
 		if (CurrentChain != myArray["Chain"]) {
@@ -865,13 +989,13 @@ function myTBHL (chain) {
 		if (editRule==1 && Param["TABLE"] == table && Param["CHAIN"] == myArray["Chain"] && Param["IDX"] == i && Param["IPV6"] == ipv6){
 			myRule=$0; gsub(/\"/,"\47", myRule); gsub("-A " myArray["Chain"],"-t " table " -R " myArray["Chain"] " " i " ", myRule);
 			if (ipv6 == 1) {myCmd = "ip6tables ";} else {myCmd = "iptables ";}
-			print "<TR><TD>" i "</TD><TD><B>/var/mod/root #</B></TD><TD COLSPAN=9><INPUT TYPE=TEXT NAME=EXPERT class=expert VALUE=\"" myCmd myRule "\"></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
+			print "<TR><TD>" i "</TD><TD><B>iptables / ip6tables</B></TD><TD COLSPAN=9><INPUT TYPE=TEXT NAME=EXPERT class=expert VALUE=\"" html(myCmd myRule) "\"></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
 		} else {
 			print "<TR><TD>&nbsp;" i "</TD><TD>&nbsp;" \
 			myArray["SourceIP"] "</TD><TD>&nbsp;" myArray["DestIP"] "</TD><TD>&nbsp;" myArray["InIF"] "</TD><TD>&nbsp;" \
 			myArray["OutIF"] "</TD><TD>&nbsp;" myArray["Prot"] "</TD><TD>&nbsp;" myArray["Module"] "</TD><TD>&nbsp;" \
 			myArray["Sport"] "</TD><TD>&nbsp;" myArray["Dport"] "</TD><TD>&nbsp;" myArray["Target"] "</TD><TD>&nbsp;" \
-			myArray["Rej"] myArray["Log"] myArray["State"] myArray["Extra"] myArray["Comment"] "</TD><TD nowrap><A HREF=" myURL "?MODE=UP&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark ">[UP]</A> <A HREF=" myURL "?MODE=DN&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark ">[DN]</A> <A HREF=" myURL "?MODE=DEL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark ">[Del]</A> <A HREF=" myURL "?MODE=EDT&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark ">[Edit]</A></TD></TR>"
+			html(myArray["Rej"] myArray["Log"] myArray["State"] myArray["Extra"] myArray["Comment"]) "</TD><TD nowrap><A HREF=" myURL "?MODE=UP&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark " onclick=\"return csrfPost(this.href)\">[UP]</A> <A HREF=" myURL "?MODE=DN&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark " onclick=\"return csrfPost(this.href)\">[DN]</A> <A HREF=" myURL "?MODE=DEL&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark " onclick=\"return csrfPost(this.href)\">[Del]</A> <A HREF=" myURL "?MODE=EDT&IPV6=" ipv6 "&TABLE=" table "&CHAIN=" myArray["Chain"] "&IDX=" i "&J=" JumpMark "#" table ipv6 myArray["Chain"] JumpMark ">[Edit]</A></TD></TR>"
 		}
 		i++;
 	}
@@ -883,15 +1007,15 @@ function myTBHL (chain) {
 	if (MySection == "-P") {
 		print "<TR><TD COLSPAN=4 class=noborder>&nbsp;</TD></TR><TR><TH COLSPAN=4>CUSTOM CHAINS</TH></TR>";
 		inSubTable=1;
-		print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark "><TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
+		print "<FORM METHOD=POST ACTION=" myURL "?J=" JumpMark "#P" table ipv6 JumpMark ">" csrfInput "<TR><TD COLSPAN=2><INPUT TYPE=HIDDEN NAME=TABLE VALUE=" table "><INPUT TYPE=HIDDEN NAME=IPV6 VALUE=" ipv6 "><INPUT TYPE=TEXT NAME=CHAIN></TD><TD COLSPAN=2><INPUT TYPE=SUBMIT NAME=MODE VALUE=New></TD></TR></FORM>";
 		}
 	if (inSubTable ==1) {
 		 inSubTable=0;
 			if (settingsPrinted == 0) {settingsPrinted=1;
 				print "</TABLE><P></TD><TD COLSPAN=6 class=noborder>" AdminIFC() "</TD><TD class=noborder></TD><TD COLSPAN=2 class=noborder>" AdminButtons() "</TD></TR>";
 				inSubTable=0;
-				print "<FORM METHOD=POST ACTION=" myURL ">";
-				print "<TR><TH COLSPAN=\"2\">Experts only: /var/mod/root # </TH><TD COLSPAN=\"9\"><INPUT TYPE=TEXT NAME=EXPERT class=expert></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
+				print "<FORM METHOD=POST ACTION=" myURL ">" csrfInput;
+			print "<TR><TH COLSPAN=\"2\">Experts only: iptables / ip6tables </TH><TD COLSPAN=\"9\"><INPUT TYPE=TEXT NAME=EXPERT class=expert></TD><TD><INPUT TYPE=SUBMIT NAME=EXEC VALUE=execute></TD></TR></FORM>";
 				} else {inSubTable=0; print "</TABLE><P></TD><TD CLASS=noborder COLSPAN=9></TD></TR>"}
 		 }
 	if (formPrinted == 1){
@@ -902,7 +1026,7 @@ function myTBHL (chain) {
 	for (y=1;y<=nTables;y++) { if (Chains[y,2]==0) { myTBHL(Chains[y,1]); print myDD(1) myFL myTT(CChains,nCChains,Chains[y,1]) myFR;}}
 	print "<TR class=solid><TD COLSPAN=\"12\" class=noborder><A NAME=END" CurrentJumpMark ">&nbsp;</TD></TR>";
 	while ((ret = getline test < "/var/tmp/nhipt.log") > 0) {
-		print "<TR><TD COLSPAN=\"12\" class=log>" test "</TD></TR>";
+		print "<TR><TD COLSPAN=\"12\" class=log>" html(test) "</TD></TR>";
 	}
 	if (ret==0){close("/var/tmp/nhipt.log"); system("rm /var/tmp/nhipt.log");}
 	print "</TABLE>";

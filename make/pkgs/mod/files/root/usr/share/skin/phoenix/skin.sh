@@ -3,7 +3,7 @@ skin_head() {
 	local hname="$(hostname -s|html)"
 	[ "$hname" != "fritz" ] && hname="&nbsp;&#64;${hname}" || hname=""
 	cat << EOF
-<title>$title&nbsp;&ndash; Freetz${hname}</title>
+<title>$title&nbsp;&ndash; Freetz-NG${hname}</title>
 <link rel="stylesheet" type="text/css" href="/style/phoenix/base.css">
 <link rel="stylesheet" type="text/css" href="/style/colorscheme.css">
 EOF
@@ -29,7 +29,7 @@ skin_body_begin() {
 	cat << EOF
 <div id="world">
 <div id="header">
-<h1><a href="https://freetz-ng.github.io" target="_blank" class="logo">Freetz</a>&nbsp;<a id="about" href="/cgi-bin/about.cgi" target="_blank">&ndash;</a>&nbsp;<span class="title">$title</span></h1>
+<h1><a href="https://freetz-ng.github.io" target="_blank" class="logo">Freetz-NG</a>&nbsp;<a id="about" href="/cgi-bin/about.cgi" target="_blank">&ndash;</a>&nbsp;<span class="title">$title</span></h1>
 EOF
 if [ -n "$_CGI_HELP" ]; then
 	echo "<a class='help' href='$(html "$_CGI_HELP")'>$(lang de:"Hilfe" en:"Help")</a>"
@@ -52,6 +52,7 @@ skin_body_end() {
 <div id="footer">
 <span class="datetime" title="$(lang de:"Systemzeit des Routers" en:"Router's system time")">$(date +'$(lang de:"%d.%m.%Y" en:"%m/%d/%Y") %H:%M')</span>&nbsp;&ndash;
 <span class="uptime" title="Uptime">$(uptime | sed -r 's/.*(up.*), *load.*/\1/')</span>
+$([ "$isauth" = 1 ] && echo "&nbsp;&ndash; <span class=\"opt\">$(_cgi_print_session_timeout)</span>")
 <span class="version">$(html < /etc/.freetz-version)</span>
 </div>
 </div>

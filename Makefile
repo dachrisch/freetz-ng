@@ -120,20 +120,19 @@ GENERATE_IN_PKGS_TOOL:=$(TOOLS_DIR)/.genin_pkgs
 LZMA:=$(TOOLS_DIR)/lzma
 TAR:=$(TOOLS_DIR)/tar-gnu
 SED:=sed
-PATCHELF_HOST:=patchelf
-PATCHELF_TARGET:=patchelf-target
-PYTHON3=python3
-MESON=meson
-CMAKE=cmake
-NINJA=ninja
-PERL=perl
+PATCHELF:=patchelf
+PYTHON3:=python3
+MESON:=meson
+CMAKE:=cmake
+NINJA:=ninja
+PERL:=perl
 ifeq ($(FREETZ_JLEVEL),0)
-NPROC=$(shell echo $$(( $$(nproc || echo 1) +1 )) )
+NPROC:=$(shell echo $$(( $$(nproc || echo 1) +1 )) )
 else
-NPROC=$(FREETZ_JLEVEL)
+NPROC:=$(FREETZ_JLEVEL)
 endif
-MAKE=make -j$(NPROC)
-MAKE1=make -j1
+MAKE:=make -j$(NPROC)
+MAKE1:=make -j1
 
 
 ifeq ($(FREETZ_REPRODUCIBLE),y)
@@ -288,13 +287,6 @@ DLCHG:=$(shell echo 'y' ; sed 's/^FREETZ_TOOLCHAIN_CCACHE=.*/\# FREETZ_TOOLCHAIN
 $(warning You are running WSL, ccache automatically disabled.)
 endif
 endif
-# check cpu for aarch64
-ifeq ($(shell uname -m),aarch64)
-ifeq ($(FREETZ_AVM_KERNEL_CONFIG_AREA_KNOWN),y)
-DLCHG:=y
-$(warning You have an aarch64 CPU+OS and so you can not compile and run 32-bit code, required by yf-akcarea-host which is used for this avm device.)
-endif
-endif
 # check gcc for ccache
 ifeq ($(FREETZ_TOOLCHAIN_CCACHE),y)
 ifneq ($(FREETZ_DOWNLOAD_TOOLCHAIN),y)
@@ -346,20 +338,15 @@ DLCHG:=$(shell echo 'y' ; sed 's/^FREETZ_HOSTTOOLS_DOWNLOAD=.*/\# FREETZ_HOSTTOO
 $(warning Debian version before 11-bullseye are too old, precompiled (download) host-tools automatically disabled.)
 endif
 endif
-# compat 2020/08: change FEATURE_CROND_DIR: /var/spool/cron -> /mod/var/spool/cron
+#compat 2020/08: change FEATURE_CROND_DIR: /var/spool/cron -> /mod/var/spool/cron
 ifeq ($(shell sed -n 's/^FREETZ_BUSYBOX___V..._FEATURE_CROND_DIR=//p' $(TOPDIR)/.config 2>/dev/null),"/var/spool/cron")
 DLCHG:=$(shell echo 'y' ; sed 's/^\(FREETZ_BUSYBOX___V..._FEATURE_CROND_DIR\)=.*/\1=\"\/mod\/var\/spool\/cron\"/' -i $(TOPDIR)/.config)
 $(warning BusyBox FEATURE_CROND_DIR automatically changed.)
 endif
-# compat 2021/04: change LAST_SYSTEM_ID: 999 -> 899
+#compat 2021/04: change LAST_SYSTEM_ID: 999 -> 899
 ifeq ($(shell sed -n 's/^FREETZ_BUSYBOX___V..._LAST_SYSTEM_ID=//p' $(TOPDIR)/.config 2>/dev/null),999)
 DLCHG:=$(shell echo 'y' ; sed 's/^\(FREETZ_BUSYBOX___V..._LAST_SYSTEM_ID\)=.*/\1=899/' -i $(TOPDIR)/.config)
 $(warning BusyBox LAST_SYSTEM_ID automatically changed.)
-endif
-# compat 2022/04: remove orphan yourfritz link in tools
-ifeq ($(shell test -L $(TOPDIR)/tools/yf && echo y),y)
-DLCHG:=$(shell echo 'y' ; rm -f $(TOPDIR)/tools/yf $(TOPDIR)/source/host-tools/yf-*/.installed)
-$(warning Orphan link automatically removed.)
 endif
 #
 $(if $(DLCHG),$(error Please re-run))
@@ -462,6 +449,9 @@ include $(call sorted-wildcard,$(MAKE_DIR)/pkgs/*/Makefile.in)
 include $(call sorted-wildcard,$(MAKE_DIR)/busybox/Makefile.in)
 include $(call sorted-wildcard,$(MAKE_DIR)/kernel/Makefile.in)
 
+
+ifneq ($(filter-out $(KCONFIG_TARGETS),$(or $(MAKECMDGOALS),all)),)  # KCONFIG_TARGETS dont need target build rules !
+
 include $(call sorted-wildcard,$(MAKE_DIR)/libs/*/*.mk)
 include $(call sorted-wildcard,$(MAKE_DIR)/pkgs/*/*.mk)
 include $(call sorted-wildcard,$(MAKE_DIR)/busybox/busybox.mk)
@@ -498,6 +488,9 @@ include $(MAKE_DIR)/toolchain/target-toolchain.mk
 else
 include $(MAKE_DIR)/toolchain/download-toolchain.mk
 endif
+
+endif  # KCONFIG_TARGETS dont need target build rules !
+
 
 package-list: package-list-clean $(PACKAGES_LIST)
 	@touch .packages
@@ -536,7 +529,7 @@ test: $(BUILD_DIR)/modified
 toolchain-depend: | $(TOOLCHAIN)
 # Use KTV and TTV variables to provide new toolchain versions, i.e.
 #   make KTV=freetz-0.4 TTV=freetz-0.5 toolchain
-toolchain: $(DL_DIR) $(SOURCE_DIR_ROOT) $(TOOLCHAIN) tools lzma1-host
+toolchain: $(DL_DIR) $(SOURCE_DIR_ROOT) tools $(TOOLCHAIN) lzma1-host
 	@echo
 	@echo "################################################################"
 	@echo
@@ -582,7 +575,7 @@ $(patsubst %,%-recompile,$(TOOLS)): %-recompile : %-distclean %-precompiled
 $(patsubst %,%-fixhardcoded,$(TOOLS)): %-fixhardcoded : 
 
 tools: $(DL_DIR) $(SOURCE_DIR_ROOT) $(TOOLS_STAGING_DIR) $(filter-out $(TOOLS_CONDITIONAL),$(TOOLS))
-tools-all: $(DL_DIR) $(SOURCE_DIR_ROOT) $(TOOLS_STAGING_DIR) $(filter-out $(if $(HOST_RUN32BIT),,$(TOOLS_32BIT_ONLY)) $(TOOLS_TARXZBUNDLE),$(TOOLS))
+tools-all: $(DL_DIR) $(SOURCE_DIR_ROOT) $(TOOLS_STAGING_DIR) $(filter-out $(TOOLS_TARXZBUNDLE),$(TOOLS))
 tools-allexcept-local: $(DL_DIR) $(SOURCE_DIR_ROOT) $(TOOLS_STAGING_DIR) $(filter-out $(TOOLS_BUILD_LOCAL),$(TOOLS))
 tools-distclean-local: $(patsubst %,%-distclean,$(filter-out $(TOOLS_TARXZBUNDLE),$(TOOLS_BUILD_LOCAL)))
 tools-cacheclean: $(TOOLS_CACHECLEAN)

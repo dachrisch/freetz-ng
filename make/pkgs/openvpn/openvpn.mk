@@ -1,15 +1,15 @@
-$(call PKG_INIT_BIN, $(if $(FREETZ_PACKAGE_OPENVPN_VERSION_24),2.4.12,$(if $(FREETZ_PACKAGE_OPENVPN_VERSION_25),2.5.11,$(if $(FREETZ_PACKAGE_OPENVPN_VERSION_26),2.6.23,2.7.8))))
+$(call PKG_INIT_BIN, $(if $(FREETZ_PACKAGE_OPENVPN_VERSION_24),2.4.12,$(if $(FREETZ_PACKAGE_OPENVPN_VERSION_25),2.5.11,$(if $(FREETZ_PACKAGE_OPENVPN_VERSION_26),2.6.23,2.7.10))))
 $(PKG)_MAJOR_VERSION:=$(call GET_MAJOR_VERSION,$($(PKG)_VERSION))
 $(PKG)_SOURCE:=$(pkg)-$($(PKG)_VERSION).tar.gz
 $(PKG)_HASH_24:=66952d9c95490e5875f04c9f8fa313b5e816d1b7b4d6cda3fb2ff749ad405dee
 $(PKG)_HASH_25:=7e2672119bd4639819d560f332a8b9b7e28f562425c77899f36d419fe4265f56
 $(PKG)_HASH_26:=4041c709162bec1325abf5aa8cf27a255cc477c634b15ee310411c701fc40a96
-$(PKG)_HASH_27:=c070d1d2440b5a6fca6c2c68645c98cd492116ac36ef4f0946177115532c8e36
+$(PKG)_HASH_27:=0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63
 $(PKG)_HASH:=$($(PKG)_HASH_$(subst .,,$($(PKG)_MAJOR_VERSION)))
 $(PKG)_SITE:=https://swupdate.openvpn.net/community/releases,https://build.openvpn.net/downloads/releases
 ### WEBSITE:=https://openvpn.net/community-downloads/
 ### MANPAGE:=https://community.openvpn.net/openvpn/wiki
-### CHANGES:=https://github.com/OpenVPN/openvpn/blob/release/2.7/Changes.rst
+### CHANGES:=https://github.com/OpenVPN/openvpn/releases
 ### CVSREPO:=https://github.com/OpenVPN/openvpn
 ### STEWARD:=fda77
 

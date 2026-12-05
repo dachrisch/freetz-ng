@@ -16,9 +16,9 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
 ### C
 
-  * **[ca-bundle 2026-09-25](ca-bundle-host.md)<a id='ca-bundle-host'></a>**<br>
+  * **[ca-bundle 2026-12-03](ca-bundle-host.md)<a id='ca-bundle-host'></a>**<br>
 
-  * **[cmake 4.4.4](cmake-host.md)<a id='cmake-host'></a>**<br>
+  * **[cmake 4.4.5](cmake-host.md)<a id='cmake-host'></a>**<br>
 
   * **[config 4286648](config-host.md)<a id='config-host'></a>**<br>
 
@@ -46,6 +46,8 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
 ### G
 
+  * **[gawk 5.4.2](gawk-host.md)<a id='gawk-host'></a>**<br>
+
   * **[genext2fs 1.6.3](genext2fs-host.md)<a id='genext2fs-host'></a>**<br>
 
   * **[gmp 6.3.0](gmp-host.md)<a id='gmp-host'></a>**<br>
@@ -54,11 +56,11 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
 ### K
 
-  * **[kconfig 7.2](kconfig-host.md)<a id='kconfig-host'></a>**<br>
+  * **[kconfig 7.3](kconfig-host.md)<a id='kconfig-host'></a>**<br>
+
+  * **[kmod 34.3](kmod-host.md)<a id='kmod-host'></a>**<br>
 
 ### L
-
-  * **[libdtc 1.6.1](libdtc-host.md)<a id='libdtc-host'></a>**<br>
 
   * **[libtool 2.6.2](libtool-host.md)<a id='libtool-host'></a>**<br>
 
@@ -66,7 +68,7 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
   * **[lzma2eva 1.0](lzma2eva-host.md)<a id='lzma2eva-host'></a>**<br>
 
-  * **[lzma2 5.8.4](lzma2-host.md)<a id='lzma2-host'></a>**<br>
+  * **[lzma2 5.8.5](lzma2-host.md)<a id='lzma2-host'></a>**<br>
 
 ### M
 
@@ -94,13 +96,11 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
 ### O
 
-  * **[openssl 3.5.9](openssl-host.md)<a id='openssl-host'></a>**<br>
+  * **[openssl 3.5.10](openssl-host.md)<a id='openssl-host'></a>**<br>
 
 ### P
 
-  * **[patchelf 0.14.5/0.19.2](patchelf-host.md)<a id='patchelf-host'></a>**<br>
-
-  * **[patchelf-target 0.14.5/0.15.0](patchelf-target-host.md)<a id='patchelf-target-host'></a>**<br>
+  * **[patchelf 0.14.5/0.19.3](patchelf-host.md)<a id='patchelf-host'></a>**<br>
 
   * **[patch 2.8](patch-host.md)<a id='patch-host'></a>**<br>
 
@@ -118,7 +118,7 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
   * **[python3-attrs 26.1.0](python3-attrs-host.md)<a id='python3-attrs-host'></a>**<br>
 
-  * **[python3 3.14.8](python3-host.md)<a id='python3-host'></a>**<br>
+  * **[python3 3.15.2](python3-host.md)<a id='python3-host'></a>**<br>
 
   * **[python3-jsonschema 4.26.0](python3-jsonschema-host.md)<a id='python3-jsonschema-host'></a>**<br>
 
@@ -152,7 +152,7 @@ Index: [A](#a) - [B](#b) - [C](#c) - [D](#d) - [E](#e) - [F](#f) - [G](#g) - [H]
 
   * **[tichksum 1.0](tichksum-host.md)<a id='tichksum-host'></a>**<br>
 
-  * **[tools 2026-10-08](tools-host.md)<a id='tools-host'></a>**<br>
+  * **[tools 2026-11-22](tools-host.md)<a id='tools-host'></a>**<br>
 
 ### U
 

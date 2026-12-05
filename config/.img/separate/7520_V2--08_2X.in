@@ -2,7 +2,7 @@ if FREETZ_TYPE_7520_V2 && FREETZ_AVM_VERSION_08_2X
 
 config FREETZ_AVM_PROP_NAME
 	string
-	default "FRITZ!Box 7520"
+	default "FRITZ!Box 7520 B"
 
 config FREETZ_AVM_PROP_MAJOR
 	string
@@ -128,6 +128,9 @@ config FREETZ_AVM_HAS_KMOD
 config FREETZ_AVM_HAS_SVCTL
 	def_bool y
 
+config FREETZ_AVM_HAS_UPNP
+	def_bool y
+
 config FREETZ_AVM_HAS_UMTS
 	def_bool y
 
@@ -156,6 +159,12 @@ config FREETZ_AVM_HAS_SHOWDSLDSTAT
 	def_bool y
 
 config FREETZ_AVM_HAS_DSLD
+	def_bool y
+
+config FREETZ_AVM_HAS_MULTID
+	def_bool y
+
+config FREETZ_AVM_HAS_ASSETSD
 	def_bool y
 
 config FREETZ_AVM_HAS_VPN
@@ -192,6 +201,9 @@ config FREETZ_AVM_HAS_MESHD
 	def_bool y
 
 config FREETZ_AVM_HAS_PCPD
+	def_bool y
+
+config FREETZ_AVM_HAS_MOVED
 	def_bool y
 
 config FREETZ_AVM_HAS_UNTRUSTEDD

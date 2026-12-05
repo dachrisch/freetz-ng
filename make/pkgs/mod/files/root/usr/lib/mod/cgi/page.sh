@@ -6,6 +6,16 @@ _cgi_print_extra_styles() {
 	done
 }
 
+# Helper for new-login session-timeout footer
+_cgi_print_session_timeout() {
+	local label="$(lang de:"Abmeldung bei Inaktivit&auml;t" en:"Logout on inactivity")"
+	if [ "$MOD_HTTPD_TIMEOUT" -gt 0 ] 2>/dev/null; then
+		echo "$label: $(date -d @$(( ${MOD_HTTPD_TIMEOUT#"${MOD_HTTPD_TIMEOUT%%[!0]*}"} * 60 + $(date +%s) )) +'%H:%M:%S') (${MOD_HTTPD_TIMEOUT} min)"
+	else
+		echo "$label: $(lang de:"deaktiviert" en:"disabled")"
+	fi
+}
+
 #
 # Set options for the following CGI page
 #
@@ -79,8 +89,7 @@ Expires: 0${CRet}
 Pragma: no-cache${CRet}
 X-UA-Compatible: IE=edge${CRet}
 ${CRet}
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
-   "http://www.w3.org/TR/html4/loose.dtd">
+<!DOCTYPE html>
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">
@@ -88,6 +97,10 @@ EOF
 	site_refresh
 	cgi_width_setup
 	skin_head "$title" "$id"
+	if [ -n "$_CGI_CSRF_TOKEN" ]; then
+		echo "<meta name='csrf-token' content='$_CGI_CSRF_TOKEN'>"
+		cat /usr/lib/mod/cgi/csrf.js
+	fi
 	cat << EOF
 </head>
 <body${id:+ id='$id'}>
@@ -114,7 +127,10 @@ sec_end() {
 }
 
 site_refresh() {
-	local refresh="$(cgi_param refresh | tr -d .)"
+	local refresh="$(cgi_param refresh)"
+	case $refresh in
+		*[!0-9]*) refresh="" ;;
+	esac
 	[ -n "$refresh" ] && echo "<meta http-equiv='refresh' content='$refresh'>"
 }
 

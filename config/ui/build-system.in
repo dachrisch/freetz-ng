@@ -12,6 +12,10 @@ menu "Build system options"
 			Then select this option to get a taste of the last century
 			and get rid of some achievements of the last decade.
 
+	config FREETZ_MENUCONFIG_NEWS261129
+		bool "Hide news 2026-11-29"
+		default n
+
 	config FREETZ_MENUCONFIG_REVISION
 		bool "Show revision info in menuconfig"
 		default y
@@ -99,23 +103,37 @@ menu "Build system options"
 			so, the package will be recreated.
 
 	config FREETZ_REPRODUCIBLE
-		bool "Enable reproducible build - DEVELOPER"
-		depends on FREETZ_SHOW_DEVELOPER
+		bool "Reproducible build - EXPERIMENTAL"
+		depends on !(FREETZ_KERNEL_VERSION_2 && FREETZ_REPLACE_KERNEL)
 		default n
 		help
 			Creates a reproducible image, hopefully.
-			 - Replace kernel is not tested
-			 - Only a few packages are tested
-			 - Squashfs is reproducible since 4.4,
-			   so v2+v3+v4.3 needs to be backported
+			 - (Replace-)Kernel has full support since v3, partialy since v2.6.22.
+			 - Only a few packages are tested, maybe individual patches are needed.
+			 - Squashfs is reproducible since v4.4, older v2+v3+v4.3 have backports.
+			 - You need a full rebuild if this option was disabled before!
+
+	comment "Kernel + Modules ------------------------------------"
+		depends on FREETZ_SHOW_DEVELOPER
 
 	config FREETZ_MODULES_TEST
 		bool "Enable kernel modules test - DEVELOPER"
 		depends on FREETZ_SHOW_DEVELOPER
+		select FREETZ_DISABLE_SYMREFS if FREETZ_AVM_HAS_MODVERSIONS_BUILTIN
 		default n
 		help
 			Abort build on any problem with kernel modules
 			and ignores problems like image-to-big errors.
+
+	config FREETZ_DISABLE_SYMREFS
+		bool "Disable kernel symrefs - DEVELOPER"
+		depends on FREETZ_SHOW_DEVELOPER
+		depends on FREETZ_AVM_HAS_MODVERSIONS_BUILTIN
+		default n
+		help
+			Disable symrefs used to preserve crc of kernel symbols
+			used for closed-source kernel module compatibility.
+			A kernel-recompile has run do manually!
 
 endmenu # "Build system options" #
 
